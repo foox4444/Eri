@@ -4,13 +4,23 @@
         "time": "7:00 AM",
         "task": "drone comp",
         "priority": "High",
-        "done": false
+        "done": false,
+        "notes": ""
     },
     {
         "date": "2026-12-04",
         "time": "11:45 PM",
         "task": "PBL",
         "priority": "High",
+        "done": false,
+        "notes": ""
+    },
+    {
+        "date": "2026-12-03",
+        "time": "11:00 00",
+        "task": "sleep",
+        "priority": "High",
+        "notes": "WOW IS THIS GONNA WORK",
         "done": false
     }
 ]

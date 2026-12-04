@@ -25,7 +25,7 @@ class PlannerApp(ctk.CTk):
     def __init__(self):
         super().__init__()
         self.title("Daily Schedule & To-Do Planner")
-        self.geometry("660x660")
+        self.geometry("710x660")
         
         self.protocol("WM_DELETE_WINDOW", self.on_close)
         
@@ -97,7 +97,7 @@ class PlannerApp(ctk.CTk):
         self.sort_menu.set("Time")
         self.sort_menu.pack(side="left")
         
-        self.task_list_frame = ctk.CTkScrollableFrame(self, width=600, height=400)
+        self.task_list_frame = ctk.CTkScrollableFrame(self, width=650, height=400)
         self.task_list_frame.pack(pady=10, padx=20, fill="both", expand=True)
         
         self.all_tasks = []
@@ -106,12 +106,12 @@ class PlannerApp(ctk.CTk):
     def change_date(self):
         self.selected_date = self.cal.get_date().strftime("%Y-%m-%d")
         self.refresh_list()
-    
+
     def go_today(self):
         today = date.today()
         self.cal.set_date(today)
         self.selected_date = today.strftime("%Y-%m-%d")
-        self.refresh_list
+        self.refresh_list()
 
     def parse_time(self, time_str):
         if not time_str:
@@ -142,6 +142,7 @@ class PlannerApp(ctk.CTk):
             "time": t_val,
             "task": task_val,
             "priority": prio_val,
+            "notes": "",
             "done": False
         }
         self.all_tasks.append(new_task)
@@ -158,6 +159,7 @@ class PlannerApp(ctk.CTk):
     def refresh_list(self):
         for widget in self.task_list_frame.winfo_children():
             widget.destroy()
+
         day_tasks = [t for t in self.all_tasks if t.get("date") == self.selected_date]
         
         sort_choice = self.sort_menu.get()
@@ -189,7 +191,24 @@ class PlannerApp(ctk.CTk):
             hover_color="#c9302c",
             command=lambda t=item: self.delete_task(t)
         )
-        del_btn.pack(side="right", padx=(5, 10), pady=5)
+        del_btn.pack(side="right", padx=(4, 10), pady=5)
+
+        edit_btn = ctk.CTkButton(
+            row, text="✎", width=32,
+            fg_color="#3b8ed0",
+            hover_color="#36719f",
+            command=lambda t=item: self.open_edit_popup(t)
+        )
+        edit_btn.pack(side="right", padx=4, pady=5)
+
+        has_notes = bool(item.get("notes", "").strip())
+        notes_btn = ctk.CTkButton(
+            row, text="📝", width=32,
+            fg_color="#2a9d8f" if has_notes else "#555555",
+            hover_color="#21867a",
+            command=lambda t=item: self.open_notes_popup(t)
+        )
+        notes_btn.pack(side="right", padx=4, pady=5)
         
         badge_color = PRIORITY_COLORS.get(item["priority"], "#f0ad4e")
         prio_badge = ctk.CTkLabel(
@@ -202,6 +221,78 @@ class PlannerApp(ctk.CTk):
             font=("Segoe UI", 12, "bold")
         )
         prio_badge.pack(side="right", padx=5, pady=5)
+    def open_notes_popup(self, task_item):
+        popup = ctk.CTkToplevel(self)
+        popup.title(f"Notes: {task_item['task']}")
+        popup.geometry("400x300")
+        popup.grab_set()
+
+        ctk.CTkLabel(popup, text=f"Notes for '{task_item['task']}'", font=("Segoe UI", 15, "bold")).pack(pady=(15, 8), padx=15)
+
+        textbox = ctk.CTkTextbox(popup, width=360, height=170, font=("Segoe UI", 13))
+        textbox.pack(padx=15, pady=5, fill="both", expand=True)
+        textbox.insert("1.0", task_item.get("notes", ""))
+
+        def save_note():
+            task_item["notes"] = textbox.get("1.0", "end").strip()
+            self.save_tasks()
+            self.refresh_list()
+            popup.destroy()
+
+        ctk.CTkButton(popup, text="Save Notes", command=save_note).pack(pady=12)
+
+    def open_edit_popup(self, task_item):
+        popup = ctk.CTkToplevel(self)
+        popup.title("Edit Task")
+        popup.geometry("420x300")
+        popup.grab_set()
+
+        ctk.CTkLabel(popup, text="Edit Task Details", font=("Segoe UI", 16, "bold")).pack(pady=(15, 10))
+
+        name_entry = ctk.CTkEntry(popup, width=350, font=("Segoe UI", 13))
+        name_entry.insert(0, task_item["task"])
+        name_entry.pack(pady=8, padx=20)
+
+        controls = ctk.CTkFrame(popup, fg_color="transparent")
+        controls.pack(pady=8, padx=20)
+
+        cur_hr, cur_min, cur_ampm = "--", "00", "AM"
+        if task_item.get("time"):
+            try:
+                parts = task_item["time"].replace(":", " ").split()
+                if len(parts) == 3:
+                    cur_hr, cur_min, cur_ampm = parts[0], parts[1], parts[2]
+            except Exception:
+                pass
+
+        hr_box = ctk.CTkOptionMenu(controls, values=HOURS, width=65)
+        hr_box.set(cur_hr if cur_hr in HOURS else "--")
+        hr_box.pack(side="left", padx=3)
+
+        min_box = ctk.CTkOptionMenu(controls, values=MINUTES, width=65)
+        min_box.set(cur_min if cur_min in MINUTES else "00")
+        min_box.pack(side="left", padx=3)
+
+        ampm_box = ctk.CTkOptionMenu(controls, values=AMPM, width=65)
+        ampm_box.set(cur_ampm if cur_ampm in AMPM else "AM")
+        ampm_box.pack(side="left", padx=3)
+
+        prio_box = ctk.CTkOptionMenu(controls, values=["High", "Medium", "Low"], width=95)
+        prio_box.set(task_item.get("priority", "Medium"))
+        prio_box.pack(side="left", padx=(10, 0))
+
+        def save_edits():
+            new_name = name_entry.get().strip()
+            if not new_name:
+                return
+            task_item["task"] = new_name
+            task_item["time"] = "" if hr_box.get() == "--" else f"{hr_box.get()}:{min_box.get()} {ampm_box.get()}"
+            task_item["priority"] = prio_box.get()
+            self.save_tasks()
+            self.refresh_list()
+            popup.destroy()
+
+        ctk.CTkButton(popup, text="Save Changes", command=save_edits).pack(pady=15)
 
     def delete_task(self, task_item):
         if task_item in self.all_tasks:
@@ -220,6 +311,7 @@ class PlannerApp(ctk.CTk):
                 for item in data:
                     item.setdefault("date", self.selected_date)
                     item.setdefault("priority", "Medium")
+                    item.setdefault("notes", "")
                     item.setdefault("done", False)
                 self.all_tasks = data
         self.refresh_list()
